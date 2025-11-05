@@ -20,12 +20,18 @@ public class AccountController {
         //this.accountDao = new MemoryAccountDao;
     }
 
+    //idk what this is supposed to be, API doc isnt clear
     @RequestMapping(path = "/balance", method = RequestMethod.GET)
     public Account getAccount() {
+        //TODO: make account dao
+        //return accountDao.getAccount();
         return null;
     }
 
+    @RequestMapping(path = "/transfers", method = RequestMethod.GET)
     public List<Transfer> getTransfers() {
+        //TODO: make account dao
+        //return accountDao.getTransfers();
         return null;
     }
 }
