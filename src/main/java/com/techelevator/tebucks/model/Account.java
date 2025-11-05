@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 public class Account {
     private int accountId;
     private int userId;
-    private BigDecimal value;
+    private BigDecimal Balance;
 
     public int getAccountId() {
         return accountId;
@@ -28,11 +28,11 @@ public class Account {
         this.userId = userId;
     }
 
-    public BigDecimal getValue() {
-        return value;
+    public BigDecimal getBalance() {
+        return Balance;
     }
 
-    public void setValue(BigDecimal value) {
-        this.value = value;
+    public void setBalance(BigDecimal balance) {
+        Balance = balance;
     }
 }
