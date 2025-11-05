@@ -83,6 +83,8 @@ public class JdbcUserDao implements UserDao {
             newUser = getUserById(newUserId);
             if (newUser != null) {
                 // TODO create account and add 1,000 starting balance
+                JdbcAccountDao accountDao = new JdbcAccountDao();
+                accountDao.createAccount(newUserId);
             }
         } catch (CannotGetJdbcConnectionException e) {
             throw new DaoException("Unable to connect to server or database", e);
