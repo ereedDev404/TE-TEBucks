@@ -9,21 +9,40 @@ import org.springframework.jdbc.support.rowset.SqlRowSet;
 import java.math.BigDecimal;
 
 public class JdbcAccountDao implements AccountDao{
-    JdbcTemplate jdbcTemplate;
 
+    private final JdbcTemplate jdbcTemplate;
+
+    public JdbcAccountDao(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
 
     public Account getAccountById(int userId){
-        Account accountId = null;
-        String sql = "SELECT user_id FROM account WHERE user_id = ?";
+        Account output = null;
+        String sql = "SELECT * FROM account WHERE user_id = ?";
         try {
             SqlRowSet results = jdbcTemplate.queryForRowSet(sql, userId);
             if (results.next()) {
-                accountId = mapRowToAccount(results);
+                output = mapRowToAccount(results);
             }
         } catch (CannotGetJdbcConnectionException e) {
             throw new DaoException("Unable to connect to server or database", e);
         }
-        return accountId;
+        return output;
+    }
+
+    public Account getAccountByUsername(String username) {
+        Account output = null;
+        String sql = "SELECT * FROM account WHERE user_id = (SELECT user_id FROM tebucks_user WHERE username = ?);";
+
+        try {
+            SqlRowSet results = jdbcTemplate.queryForRowSet(sql, username);
+            if (results.next()) {
+                output = mapRowToAccount(results);
+            }
+        } catch (CannotGetJdbcConnectionException e) {
+            throw new DaoException("Unable to connect to server or database", e);
+        }
+        return output;
     }
 
     public Account createAccount(int newUserId) {
@@ -31,7 +50,6 @@ public class JdbcAccountDao implements AccountDao{
         String sqlAccountCreate = "insert into account (user_id,balance) " +
                 "values (?,?)";
         int newAccountId = jdbcTemplate.queryForObject(sqlAccountCreate,int.class, newUserId, 1000.00);
-        //set account as new one
         account = getAccountById(newAccountId);
         return account;
     }
