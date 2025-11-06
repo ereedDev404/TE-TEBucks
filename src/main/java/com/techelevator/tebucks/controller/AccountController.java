@@ -1,5 +1,7 @@
 package com.techelevator.tebucks.controller;
 
+import com.techelevator.tebucks.dao.AccountDao;
+import com.techelevator.tebucks.dao.JdbcAccountDao;
 import com.techelevator.tebucks.model.Account;
 import com.techelevator.tebucks.model.Transfer;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,10 +15,12 @@ import java.util.List;
 public class AccountController {
 
     //TODO: make account dao
+    private AccountDao accountDao;
     //private AccountDao accountDao;
 
     public AccountController() {
         //TODO: make account dao
+        this.accountDao = new JdbcAccountDao();
         //this.accountDao = new MemoryAccountDao;
     }
 
