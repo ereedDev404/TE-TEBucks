@@ -5,9 +5,11 @@ import com.techelevator.tebucks.model.Account;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.rowset.SqlRowSet;
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 
+@Component
 public class JdbcAccountDao implements AccountDao{
 
     private final JdbcTemplate jdbcTemplate;
@@ -48,7 +50,7 @@ public class JdbcAccountDao implements AccountDao{
     public Account createAccount(int newUserId) {
         Account account = null;
         String sqlAccountCreate = "insert into account (user_id,balance) " +
-                "values (?,?)";
+                "values (?,?) returning account_id";
         int newAccountId = jdbcTemplate.queryForObject(sqlAccountCreate,int.class, newUserId, 1000.00);
         account = getAccountById(newAccountId);
         return account;
