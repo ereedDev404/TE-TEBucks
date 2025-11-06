@@ -25,8 +25,8 @@ public class TransferController {
         //TODO: create in transfer dao
         Transfer transfer = new Transfer();
         transfer.setTransferId(id);
-        //return transferDao.getTransferById(id);
-        return transfer;
+        return transferDao.getTransferById(id);
+        //return transfer;
     }
 
     @RequestMapping(method = RequestMethod.POST)
