@@ -1,6 +1,7 @@
 package com.techelevator.tebucks.dao;
 
 import com.techelevator.tebucks.exception.DaoException;
+import com.techelevator.tebucks.model.NewTransferDto;
 import com.techelevator.tebucks.model.Transfer;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
@@ -16,7 +17,7 @@ public class JdbcTransferDao implements TransferDao{
     public JdbcTransferDao(JdbcTemplate jdbcTemplate){this.jdbcTemplate=jdbcTemplate;}
 
     @Override
-    public Transfer get(int id){
+    public Transfer getTransferById(int id){
         Transfer transfer = null;
         String sql = "Select transfer_id,transfer_type,transfer_status,user_from,user_to,amount" +
                 " from transfers where transfer_id =? ";
@@ -32,7 +33,7 @@ public class JdbcTransferDao implements TransferDao{
     }
 
     @Override
-    public Transfer create(){
+    public Transfer createTransfer(NewTransferDto newTransferDto){
         Transfer newTransfer = null;
         String sql = "Insert into transfers (transfer_type,user_from,user_to,amount" +
                 "values(?,?,?,?) returning transfer_id;";
@@ -40,7 +41,7 @@ public class JdbcTransferDao implements TransferDao{
             int newTransferId = jdbcTemplate.queryForObject(sql,int.class,
                     newTransfer.getTransferType(), newTransfer.getUserFrom(), newTransfer.getUserTo(),
                     newTransfer.getAmount());
-             newTransfer = get(newTransferId);
+             newTransfer = getTransferById(newTransferId);
         }catch (CannotGetJdbcConnectionException e){
             throw new DaoException("unable to connect to database", e);
         }catch (DataIntegrityViolationException e){
@@ -62,7 +63,7 @@ public class JdbcTransferDao implements TransferDao{
         if (numberOfRows == 0) {
             throw new DaoException("nothing to see here");
         } else {
-            updatedTransfer = get(id);
+            updatedTransfer = getTransferById(id);
         }
     }catch (CannotGetJdbcConnectionException e){
         throw new DaoException("unable to connect to database", e);
