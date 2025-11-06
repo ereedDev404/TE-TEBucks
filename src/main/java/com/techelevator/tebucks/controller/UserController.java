@@ -15,11 +15,9 @@ import java.util.List;
 public class UserController {
 
     private UserDao userDao;
-    //TODO: this doesnt seem right
-    JdbcTemplate jdbcTemplate = new JdbcTemplate();
 
-    public UserController() {
-        this.userDao = new JdbcUserDao(jdbcTemplate);
+    public UserController(UserDao userDao) {
+        this.userDao = userDao;
     }
 
     @RequestMapping(method = RequestMethod.GET)

@@ -83,7 +83,7 @@ public class JdbcUserDao implements UserDao {
             newUser = getUserById(newUserId);
             if (newUser != null) {
                 // TODO create account and add 1,000 starting balance
-                JdbcAccountDao accountDao = new JdbcAccountDao();
+                JdbcAccountDao accountDao = new JdbcAccountDao(jdbcTemplate);
                 accountDao.createAccount(newUserId);
             }
         } catch (CannotGetJdbcConnectionException e) {
