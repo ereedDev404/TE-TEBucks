@@ -6,5 +6,7 @@ import org.springframework.jdbc.support.rowset.SqlRowSet;
 public interface AccountDao {
     Account getAccountById(int id);
 
+    Account getAccountByUsername(String username);
+
     Account createAccount(int newUserId);
 }
