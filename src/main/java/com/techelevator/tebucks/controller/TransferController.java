@@ -5,7 +5,10 @@ import com.techelevator.tebucks.dao.TransferDao;
 import com.techelevator.tebucks.model.NewTransferDto;
 import com.techelevator.tebucks.model.Transfer;
 import com.techelevator.tebucks.model.TransferStatusUpdateDto;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
+
+import javax.sql.DataSource;
 
 @RestController
 @RequestMapping("/api/transfers")
@@ -13,15 +16,17 @@ public class TransferController {
 
     private TransferDao transferDao;
 
-    public TransferController() {
-        this.transferDao = new JdbcTransferDao();
+    public TransferController(TransferDao transferDao) {
+        this.transferDao = transferDao;
     }
 
     @RequestMapping(path = "/{id}", method = RequestMethod.GET)
     public Transfer get(@PathVariable int id) {
         //TODO: create in transfer dao
+        Transfer transfer = new Transfer();
+        transfer.setTransferId(id);
         //return transferDao.getTransferById(id);
-        return null;
+        return transfer;
     }
 
     @RequestMapping(method = RequestMethod.POST)
