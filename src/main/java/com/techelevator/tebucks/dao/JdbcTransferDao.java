@@ -55,7 +55,7 @@ public class JdbcTransferDao implements TransferDao{
     @Override
     public Transfer createTransfer(NewTransferDto newTransferDto){
         Transfer newTransfer = null;
-        String sql = "Insert into transfers (transfer_type,user_from,user_to,amount" +
+        String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status)" +
                 "values(?,?,?,?) returning transfer_id;";
         try {
             int newTransferId = jdbcTemplate.queryForObject(sql,int.class,
@@ -66,9 +66,13 @@ public class JdbcTransferDao implements TransferDao{
             throw new DaoException("unable to connect to database", e);
         }catch (DataIntegrityViolationException e){
             throw new DaoException("Data integrity violation", e);
-        }catch (Exception e){
+        }
+        /*
+        catch (Exception e){
             throw new DaoException("create() not implemented");
         }
+        */
+
         return newTransfer;
     }
 
