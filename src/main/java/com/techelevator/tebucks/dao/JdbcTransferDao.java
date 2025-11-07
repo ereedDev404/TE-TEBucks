@@ -1,13 +1,18 @@
 package com.techelevator.tebucks.dao;
 
 import com.techelevator.tebucks.exception.DaoException;
+import com.techelevator.tebucks.model.Account;
 import com.techelevator.tebucks.model.NewTransferDto;
 import com.techelevator.tebucks.model.Transfer;
+import com.techelevator.tebucks.model.TransferStatusUpdateDto;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.rowset.SqlRowSet;
 import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Component
 public class JdbcTransferDao implements TransferDao{
@@ -33,14 +38,29 @@ public class JdbcTransferDao implements TransferDao{
     }
 
     @Override
+    public List<Transfer> getTransfersByAccount(Account account) {
+        List<Transfer> output = new ArrayList<>();
+        String sql = "SELECT * FROM transfers WHERE user_from = (SELECT user_id FROM account WHERE account_id = ?)";
+        try {
+            SqlRowSet results = jdbcTemplate.queryForRowSet(sql, account.getAccountId());
+            while (results.next()) {
+                output.add(mapRowToTransfer(results));
+            }
+        } catch (CannotGetJdbcConnectionException e) {
+            throw new DaoException("Unable to connect to server or database", e);
+        }
+        return output;
+    }
+
+    @Override
     public Transfer createTransfer(NewTransferDto newTransferDto){
         Transfer newTransfer = null;
         String sql = "Insert into transfers (transfer_type,user_from,user_to,amount" +
                 "values(?,?,?,?) returning transfer_id;";
         try {
             int newTransferId = jdbcTemplate.queryForObject(sql,int.class,
-                    newTransfer.getTransferType(), newTransfer.getUserFrom(), newTransfer.getUserTo(),
-                    newTransfer.getAmount());
+                    newTransferDto.getTransferType(), newTransferDto.getUserFrom(), newTransferDto.getUserTo(),
+                    newTransferDto.getAmount());
              newTransfer = getTransferById(newTransferId);
         }catch (CannotGetJdbcConnectionException e){
             throw new DaoException("unable to connect to database", e);
@@ -53,12 +73,12 @@ public class JdbcTransferDao implements TransferDao{
     }
 
     @Override
-    public Transfer update(int id){
+    public Transfer updateStatus(TransferStatusUpdateDto updateStatus, int id){
         Transfer updatedTransfer = null;
         String sql = "update transfers set transfer_status = ? " +
                 "where transfer_id = ?;";
     try {
-        int numberOfRows = jdbcTemplate.update(sql, updatedTransfer.getTransferStatus());
+        int numberOfRows = jdbcTemplate.update(sql, updateStatus.getTransferStatus(), id);
 
         if (numberOfRows == 0) {
             throw new DaoException("nothing to see here");

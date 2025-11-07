@@ -32,9 +32,7 @@ public class AccountController {
 
     @RequestMapping(path = "/transfers", method = RequestMethod.GET)
     public List<Transfer> getTransfers(Principal principal) {
-        //TODO: make transfer dao
         Account account = accountDao.getAccountByUsername(principal.getName());
-        //return transferDao.getTransfersByAccount(account);
-        return null;
+        return transferDao.getTransfersByAccount(account);
     }
 }
