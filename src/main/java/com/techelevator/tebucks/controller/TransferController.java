@@ -22,24 +22,16 @@ public class TransferController {
 
     @RequestMapping(path = "/{id}", method = RequestMethod.GET)
     public Transfer get(@PathVariable int id) {
-        //TODO: create in transfer dao
-        Transfer transfer = new Transfer();
-        transfer.setTransferId(id);
         return transferDao.getTransferById(id);
-        //return transfer;
     }
 
     @RequestMapping(method = RequestMethod.POST)
     public Transfer create(@RequestBody NewTransferDto newTransfer) {
-        //TODO: create in transfer dao
-        //return transferDao.createTransfer(newTransfer);
-        return null;
+        return transferDao.createTransfer(newTransfer);
     }
 
     @RequestMapping(path = "/{id}/status", method = RequestMethod.PUT)
     public Transfer update(@RequestBody TransferStatusUpdateDto statusUpdate, @PathVariable int id) {
-        //TODO: create in transfer dao
-        //return transferDao.updateStatus(statusUpdate, id);
-        return null;
+        return transferDao.updateStatus(statusUpdate, id);
     }
 }
