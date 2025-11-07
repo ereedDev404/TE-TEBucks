@@ -2,6 +2,7 @@ package com.techelevator.tebucks.dao;
 
 import com.techelevator.tebucks.exception.DaoException;
 import com.techelevator.tebucks.model.Account;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.rowset.SqlRowSet;
@@ -56,11 +57,29 @@ public class JdbcAccountDao implements AccountDao{
         return account;
     }
 
+    public Account updateBalance(BigDecimal newBalance, int id) {
+        Account output = null;
+        String sql = "update account set balance = ? where account_id = ?;";
+        try {
+            int numRows = jdbcTemplate.update(sql, newBalance, id);
+            if (numRows == 0) {
+                throw new DaoException("No rows updated");
+            } else {
+                output = getAccountById(id);
+            }
+        } catch (CannotGetJdbcConnectionException e){
+            throw new DaoException("unable to connect to database", e);
+        } catch (DataIntegrityViolationException e) {
+            throw new DaoException("data integrity violation", e);
+        }
+        return output;
+    }
+
     private Account mapRowToAccount(SqlRowSet rs) {
         Account account = new Account();
         account.setAccountId(rs.getInt("account_id"));
         account.setBalance(new BigDecimal(rs.getString("balance")));
-        account.setUserId(account.getUserId());
+        account.setUserId(rs.getInt("user_id"));
         return account;
     }
 }
