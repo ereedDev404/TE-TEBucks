@@ -19,7 +19,9 @@ public class JdbcTransferDao implements TransferDao{
 
     private JdbcTemplate jdbcTemplate;
 
-    public JdbcTransferDao(JdbcTemplate jdbcTemplate){this.jdbcTemplate=jdbcTemplate;}
+    public JdbcTransferDao(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate=jdbcTemplate;
+    }
 
     @Override
     public Transfer getTransferById(int id){
@@ -54,24 +56,49 @@ public class JdbcTransferDao implements TransferDao{
 
     @Override
     public Transfer createTransfer(NewTransferDto newTransferDto){
+        JdbcAccountDao accountDao = new JdbcAccountDao(jdbcTemplate);
+        Account sender = accountDao.getAccountById(newTransferDto.getUserFrom());
+        Account receiver = accountDao.getAccountById(newTransferDto.getUserTo());
+        double senderBalance = sender.getBalance().doubleValue();
+        double transferAmount = newTransferDto.getAmount().doubleValue();
+        String initialStatus = null;
         Transfer newTransfer = null;
-        String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status)" +
-                "values(?,?,?,?) returning transfer_id;";
-        try {
-            int newTransferId = jdbcTemplate.queryForObject(sql,int.class,
-                    newTransferDto.getTransferType(), newTransferDto.getUserFrom(), newTransferDto.getUserTo(),
-                    newTransferDto.getAmount());
-             newTransfer = getTransferById(newTransferId);
-        }catch (CannotGetJdbcConnectionException e){
-            throw new DaoException("unable to connect to database", e);
-        }catch (DataIntegrityViolationException e){
-            throw new DaoException("Data integrity violation", e);
+
+        if (newTransferDto.getTransferType().equals("Send")) {
+            //cant send more than your balance
+            if (senderBalance >= transferAmount) {
+                //cant send 0 or negative
+                if (transferAmount >= 0) {
+                    //cant send money to self
+                    if (sender.getUserId() != receiver.getUserId()) {
+                        //initial status of "Approved"
+                        initialStatus = "Approved";
+                        String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status) " +
+                                "values(?,?,?,?,?) returning transfer_id;";
+                        try {
+                            int newTransferId = jdbcTemplate.queryForObject(sql,int.class,
+                                    newTransferDto.getTransferType(), newTransferDto.getUserFrom(), newTransferDto.getUserTo(),
+                                    newTransferDto.getAmount(), initialStatus);
+                            newTransfer = getTransferById(newTransferId);
+                        }catch (CannotGetJdbcConnectionException e){
+                            throw new DaoException("unable to connect to database", e);
+                        }catch (DataIntegrityViolationException e){
+                            throw new DaoException("Data integrity violation", e);
+                        }
+                        //increase receivers balance
+                        accountDao.updateBalance(receiver.getBalance().add(newTransferDto.getAmount()), receiver.getAccountId());
+                        //decrease senders balance
+                        accountDao.updateBalance(sender.getBalance().subtract(newTransferDto.getAmount()), sender.getAccountId());
+                    }
+                }
+            }
+        } else if (newTransferDto.getTransferType().equals("Request")) {
+            //cant request from self
+            //cant request zero or negative
+            //initial status of "Pending"
+            //no balance changes until request is approved
+                //probably should happen in updateStatus?
         }
-        /*
-        catch (Exception e){
-            throw new DaoException("create() not implemented");
-        }
-        */
 
         return newTransfer;
     }
