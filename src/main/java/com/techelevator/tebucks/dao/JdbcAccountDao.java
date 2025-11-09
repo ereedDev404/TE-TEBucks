@@ -47,6 +47,20 @@ public class JdbcAccountDao implements AccountDao{
         }
         return output;
     }
+    //Logan recent addition
+    public Account getAccountByUserId(int userId) {
+        Account account = null;
+        String sql = "Select account_id,user_id,balance from account where user_id=?;";
+        try {
+            SqlRowSet results = jdbcTemplate.queryForRowSet(sql,userId);
+            if (results.next()) {
+                account = mapRowToAccount(results);
+            }
+        }catch (CannotGetJdbcConnectionException e) {
+            throw new DaoException("Unable to connect to server or databse", e);
+        }
+        return account;
+    }
 
     public Account createAccount(int newUserId) {
         Account account = null;
