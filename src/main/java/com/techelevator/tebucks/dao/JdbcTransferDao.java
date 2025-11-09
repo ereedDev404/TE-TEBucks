@@ -57,8 +57,8 @@ public class JdbcTransferDao implements TransferDao{
     @Override
     public Transfer createTransfer(NewTransferDto newTransferDto){
         JdbcAccountDao accountDao = new JdbcAccountDao(jdbcTemplate);
-        Account sender = accountDao.getAccountById(newTransferDto.getUserFrom());
-        Account receiver = accountDao.getAccountById(newTransferDto.getUserTo());
+        Account sender = accountDao.getAccountByUserId(newTransferDto.getUserFrom());
+        Account receiver = accountDao.getAccountByUserId(newTransferDto.getUserTo());
         double senderBalance = sender.getBalance().doubleValue();
         double transferAmount = newTransferDto.getAmount().doubleValue();
         String initialStatus = null;
@@ -93,18 +93,39 @@ public class JdbcTransferDao implements TransferDao{
                 }
             }
         } else if (newTransferDto.getTransferType().equals("Request")) {
-            //cant request from self
+          // Logan Recent Edit :
+           //cant request from self
+            if (newTransferDto.getUserTo() != newTransferDto.getUserFrom()){
             //cant request zero or negative
-            //initial status of "Pending"
-            //no balance changes until request is approved
-                //probably should happen in updateStatus?
+                if (transferAmount > 0.00) {
+                    //initial status of "Pending"
+                    initialStatus = "Pending";
+                    String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status)" +
+                            "values (?,?,?,?,?) returning transfer_id;";
+                    //no balance changes until request is approved
+                    try{
+                        int newTransferId = jdbcTemplate.queryForObject(sql, int.class,
+                                newTransferDto.getTransferType(),newTransferDto.getUserFrom(),
+                                newTransferDto.getUserTo(),newTransferDto.getAmount(),
+                                initialStatus);
+                        newTransfer = getTransferById(newTransferId);
+                    }catch (CannotGetJdbcConnectionException e){
+                        throw new DaoException("unable to connect to database");
+                    }catch (DataIntegrityViolationException e){
+                        throw new DaoException("Data integrity violation", e);
+                    }
+                    //probably should happen in updateStatus?
+                }
+            }
         }
 
         return newTransfer;
     }
-
+//logan Recent edit
     @Override
     public Transfer updateStatus(TransferStatusUpdateDto updateStatus, int id){
+        JdbcAccountDao accountDao = new JdbcAccountDao(jdbcTemplate);
+        Transfer existingTransfer = getTransferById(id);
         Transfer updatedTransfer = null;
         String sql = "update transfers set transfer_status = ? " +
                 "where transfer_id = ?;";
@@ -113,9 +134,23 @@ public class JdbcTransferDao implements TransferDao{
 
         if (numberOfRows == 0) {
             throw new DaoException("nothing to see here");
-        } else {
-            updatedTransfer = getTransferById(id);
         }
+        if ("Approved".equals(updateStatus.getTransferStatus()) && "Pending".equals(existingTransfer.getTransferStatus())){
+            Account sender = accountDao.getAccountByUserId(existingTransfer.getUserFrom().getId());
+            Account receiver = accountDao.getAccountByUserId(existingTransfer.getUserTo().getId());
+            double senderBalance = sender.getBalance().doubleValue();
+            double transferAmount = existingTransfer.getAmount().doubleValue();
+
+            if (senderBalance >= transferAmount) {
+                accountDao.updateBalance(receiver.getBalance().add(existingTransfer.getAmount()),receiver.getAccountId());
+                accountDao.updateBalance(sender.getBalance().subtract(existingTransfer.getAmount()),sender.getAccountId());
+            } else {
+                throw new DaoException("Insuffiecient funds");
+            }
+        }
+
+        updatedTransfer =getTransferById(id);
+
     }catch (CannotGetJdbcConnectionException e){
         throw new DaoException("unable to connect to database", e);
     }catch (DataIntegrityViolationException e) {
