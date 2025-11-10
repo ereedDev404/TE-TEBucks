@@ -68,7 +68,7 @@ public class JdbcTransferDao implements TransferDao{
             //cant send more than your balance
             if (senderBalance >= transferAmount) {
                 //cant send 0 or negative
-                if (transferAmount >= 0) {
+                if (transferAmount > 0) {
                     //cant send money to self
                     if (sender.getUserId() != receiver.getUserId()) {
                         //initial status of "Approved"
@@ -127,37 +127,36 @@ public class JdbcTransferDao implements TransferDao{
         JdbcAccountDao accountDao = new JdbcAccountDao(jdbcTemplate);
         Transfer existingTransfer = getTransferById(id);
         Transfer updatedTransfer = null;
+        Account sender = accountDao.getAccountByUserId(existingTransfer.getUserFrom().getId());
+        Account receiver = accountDao.getAccountByUserId(existingTransfer.getUserTo().getId());
+        double senderBalance = sender.getBalance().doubleValue();
+        double transferAmount = existingTransfer.getAmount().doubleValue();
         String sql = "update transfers set transfer_status = ? " +
                 "where transfer_id = ?;";
-    try {
-        int numberOfRows = jdbcTemplate.update(sql, updateStatus.getTransferStatus(), id);
-
-        if (numberOfRows == 0) {
-            throw new DaoException("nothing to see here");
-        }
-        if ("Approved".equals(updateStatus.getTransferStatus()) && "Pending".equals(existingTransfer.getTransferStatus())){
-            Account sender = accountDao.getAccountByUserId(existingTransfer.getUserFrom().getId());
-            Account receiver = accountDao.getAccountByUserId(existingTransfer.getUserTo().getId());
-            double senderBalance = sender.getBalance().doubleValue();
-            double transferAmount = existingTransfer.getAmount().doubleValue();
-
-            if (senderBalance >= transferAmount) {
-                accountDao.updateBalance(receiver.getBalance().add(existingTransfer.getAmount()),receiver.getAccountId());
-                accountDao.updateBalance(sender.getBalance().subtract(existingTransfer.getAmount()),sender.getAccountId());
-            } else {
-                throw new DaoException("Insuffiecient funds");
+        try {
+            if ("Approved".equals(updateStatus.getTransferStatus())){
+                if (senderBalance >= transferAmount) {
+                    accountDao.updateBalance(receiver.getBalance().add(existingTransfer.getAmount()), receiver.getAccountId());
+                    accountDao.updateBalance(sender.getBalance().subtract(existingTransfer.getAmount()), sender.getAccountId());
+                } else {
+                    throw new DaoException("Insufficient funds");
+                }
             }
+
+            int numberOfRows = jdbcTemplate.update(sql, updateStatus.getTransferStatus(), id);
+            if (numberOfRows == 0) {
+                throw new DaoException("nothing to see here");
+            }
+
+            updatedTransfer = getTransferById(id);
+
+        }catch (CannotGetJdbcConnectionException e){
+            throw new DaoException("unable to connect to database", e);
+        }catch (DataIntegrityViolationException e) {
+            throw new DaoException("data integrity violation", e);
+        }catch (Exception e){
+            throw new DaoException("error updating Transfer",e);
         }
-
-        updatedTransfer =getTransferById(id);
-
-    }catch (CannotGetJdbcConnectionException e){
-        throw new DaoException("unable to connect to database", e);
-    }catch (DataIntegrityViolationException e) {
-        throw new DaoException("data integrity violation", e);
-    }catch (Exception e){
-        throw new DaoException("error updating Tranfer",e);
-    }
         return updatedTransfer;
     }
 
