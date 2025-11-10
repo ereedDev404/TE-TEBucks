@@ -1,10 +1,8 @@
 package com.techelevator.tebucks.dao;
 
 import com.techelevator.tebucks.exception.DaoException;
-import com.techelevator.tebucks.model.Account;
-import com.techelevator.tebucks.model.NewTransferDto;
-import com.techelevator.tebucks.model.Transfer;
-import com.techelevator.tebucks.model.TransferStatusUpdateDto;
+import com.techelevator.tebucks.model.*;
+import com.techelevator.tebucks.service.LogService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,6 +16,7 @@ import java.util.List;
 public class JdbcTransferDao implements TransferDao{
 
     private JdbcTemplate jdbcTemplate;
+    private LogService logService = new LogService();
 
     public JdbcTransferDao(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate=jdbcTemplate;
@@ -57,12 +56,15 @@ public class JdbcTransferDao implements TransferDao{
     @Override
     public Transfer createTransfer(NewTransferDto newTransferDto){
         JdbcAccountDao accountDao = new JdbcAccountDao(jdbcTemplate);
+        JdbcUserDao userDao = new JdbcUserDao(jdbcTemplate);
         Account sender = accountDao.getAccountByUserId(newTransferDto.getUserFrom());
         Account receiver = accountDao.getAccountByUserId(newTransferDto.getUserTo());
         double senderBalance = sender.getBalance().doubleValue();
         double transferAmount = newTransferDto.getAmount().doubleValue();
         String initialStatus = null;
         Transfer newTransfer = null;
+
+        LogDto log = new LogDto();
 
         if (newTransferDto.getTransferType().equals("Send")) {
             //cant send more than your balance
@@ -71,6 +73,10 @@ public class JdbcTransferDao implements TransferDao{
                 if (transferAmount > 0) {
                     //cant send money to self
                     if (sender.getUserId() != receiver.getUserId()) {
+                        if (transferAmount >= 1000) {
+                            logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
+                                    userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                        }
                         //initial status of "Approved"
                         initialStatus = "Approved";
                         String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status) " +
@@ -91,6 +97,10 @@ public class JdbcTransferDao implements TransferDao{
                         accountDao.updateBalance(sender.getBalance().subtract(newTransferDto.getAmount()), sender.getAccountId());
                     }
                 }
+            } else {
+                logService.addLog("Overdraft Attempt", userDao.getUserById(sender.getUserId()).getUsername(),
+                        userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                throw new DaoException("Overdraft not allowed");
             }
         } else if (newTransferDto.getTransferType().equals("Request")) {
           // Logan Recent Edit :
@@ -125,6 +135,7 @@ public class JdbcTransferDao implements TransferDao{
     @Override
     public Transfer updateStatus(TransferStatusUpdateDto updateStatus, int id){
         JdbcAccountDao accountDao = new JdbcAccountDao(jdbcTemplate);
+        JdbcUserDao userDao = new JdbcUserDao(jdbcTemplate);
         Transfer existingTransfer = getTransferById(id);
         Transfer updatedTransfer = null;
         Account sender = accountDao.getAccountByUserId(existingTransfer.getUserFrom().getId());
@@ -136,9 +147,15 @@ public class JdbcTransferDao implements TransferDao{
         try {
             if ("Approved".equals(updateStatus.getTransferStatus())){
                 if (senderBalance >= transferAmount) {
+                    if (transferAmount >= 1000) {
+                        logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
+                                userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                    }
                     accountDao.updateBalance(receiver.getBalance().add(existingTransfer.getAmount()), receiver.getAccountId());
                     accountDao.updateBalance(sender.getBalance().subtract(existingTransfer.getAmount()), sender.getAccountId());
                 } else {
+                    logService.addLog("Overdraft attempt", userDao.getUserById(sender.getUserId()).getUsername(),
+                            userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
                     throw new DaoException("Insufficient funds");
                 }
             }
