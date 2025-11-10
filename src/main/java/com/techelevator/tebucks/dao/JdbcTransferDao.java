@@ -66,67 +66,79 @@ public class JdbcTransferDao implements TransferDao{
 
         LogDto log = new LogDto();
 
-        if (newTransferDto.getTransferType().equals("Send")) {
-            //cant send more than your balance
-            if (senderBalance >= transferAmount) {
-                //cant send 0 or negative
-                if (transferAmount > 0) {
-                    //cant send money to self
-                    if (sender.getUserId() != receiver.getUserId()) {
-                        if (transferAmount >= 1000) {
-                            logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
-                                    userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+        try {
+            if (newTransferDto.getTransferType().equals("Send")) {
+                //cant send more than your balance
+                if (senderBalance >= transferAmount) {
+                    //cant send 0 or negative
+                    if (transferAmount > 0) {
+                        //cant send money to self
+                        if (sender.getUserId() != receiver.getUserId()) {
+                            if (transferAmount >= 1000) {
+                                logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
+                                        userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                            }
+                            //initial status of "Approved"
+                            initialStatus = "Approved";
+                            String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status) " +
+                                    "values(?,?,?,?,?) returning transfer_id;";
+                            try {
+                                int newTransferId = jdbcTemplate.queryForObject(sql, int.class,
+                                        newTransferDto.getTransferType(), newTransferDto.getUserFrom(), newTransferDto.getUserTo(),
+                                        newTransferDto.getAmount(), initialStatus);
+                                newTransfer = getTransferById(newTransferId);
+                            } catch (CannotGetJdbcConnectionException e) {
+                                throw new DaoException("unable to connect to database", e);
+                            } catch (DataIntegrityViolationException e) {
+                                throw new DaoException("Data integrity violation", e);
+                            }
+                            //increase receivers balance
+                            accountDao.updateBalance(receiver.getBalance().add(newTransferDto.getAmount()), receiver.getAccountId());
+                            //decrease senders balance
+                            accountDao.updateBalance(sender.getBalance().subtract(newTransferDto.getAmount()), sender.getAccountId());
+                        } else {
+                            throw new DaoException("Money can't be sent to yourself.");
                         }
-                        //initial status of "Approved"
-                        initialStatus = "Approved";
-                        String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status) " +
-                                "values(?,?,?,?,?) returning transfer_id;";
+                    } else {
+                        throw new DaoException("Amount must be greater than zero.");
+                    }
+                } else {
+                    logService.addLog("Overdraft Attempt", userDao.getUserById(sender.getUserId()).getUsername(),
+                            userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                    throw new DaoException("Overdraft not allowed");
+                }
+            } else if (newTransferDto.getTransferType().equals("Request")) {
+                // Logan Recent Edit :
+                //cant request from self
+                if (newTransferDto.getUserTo() != newTransferDto.getUserFrom()) {
+                    //cant request zero or negative
+                    if (transferAmount > 0.00) {
+                        //initial status of "Pending"
+                        initialStatus = "Pending";
+                        String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status)" +
+                                "values (?,?,?,?,?) returning transfer_id;";
+                        //no balance changes until request is approved
                         try {
-                            int newTransferId = jdbcTemplate.queryForObject(sql,int.class,
-                                    newTransferDto.getTransferType(), newTransferDto.getUserFrom(), newTransferDto.getUserTo(),
-                                    newTransferDto.getAmount(), initialStatus);
+                            int newTransferId = jdbcTemplate.queryForObject(sql, int.class,
+                                    newTransferDto.getTransferType(), newTransferDto.getUserFrom(),
+                                    newTransferDto.getUserTo(), newTransferDto.getAmount(),
+                                    initialStatus);
                             newTransfer = getTransferById(newTransferId);
-                        }catch (CannotGetJdbcConnectionException e){
-                            throw new DaoException("unable to connect to database", e);
-                        }catch (DataIntegrityViolationException e){
+                        } catch (CannotGetJdbcConnectionException e) {
+                            throw new DaoException("unable to connect to database");
+                        } catch (DataIntegrityViolationException e) {
                             throw new DaoException("Data integrity violation", e);
                         }
-                        //increase receivers balance
-                        accountDao.updateBalance(receiver.getBalance().add(newTransferDto.getAmount()), receiver.getAccountId());
-                        //decrease senders balance
-                        accountDao.updateBalance(sender.getBalance().subtract(newTransferDto.getAmount()), sender.getAccountId());
+                        //probably should happen in updateStatus?
+                    } else {
+                        throw new DaoException("Amount must be greater than zero.");
                     }
-                }
-            } else {
-                logService.addLog("Overdraft Attempt", userDao.getUserById(sender.getUserId()).getUsername(),
-                        userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
-                throw new DaoException("Overdraft not allowed");
-            }
-        } else if (newTransferDto.getTransferType().equals("Request")) {
-          // Logan Recent Edit :
-           //cant request from self
-            if (newTransferDto.getUserTo() != newTransferDto.getUserFrom()){
-            //cant request zero or negative
-                if (transferAmount > 0.00) {
-                    //initial status of "Pending"
-                    initialStatus = "Pending";
-                    String sql = "Insert into transfers (transfer_type,user_from,user_to,amount,transfer_status)" +
-                            "values (?,?,?,?,?) returning transfer_id;";
-                    //no balance changes until request is approved
-                    try{
-                        int newTransferId = jdbcTemplate.queryForObject(sql, int.class,
-                                newTransferDto.getTransferType(),newTransferDto.getUserFrom(),
-                                newTransferDto.getUserTo(),newTransferDto.getAmount(),
-                                initialStatus);
-                        newTransfer = getTransferById(newTransferId);
-                    }catch (CannotGetJdbcConnectionException e){
-                        throw new DaoException("unable to connect to database");
-                    }catch (DataIntegrityViolationException e){
-                        throw new DaoException("Data integrity violation", e);
-                    }
-                    //probably should happen in updateStatus?
+                } else {
+                    throw new DaoException("Can't request money from self.");
                 }
             }
+        } catch (Exception e) {
+            throw new DaoException(e.getMessage(), e);
         }
 
         return newTransfer;
@@ -172,7 +184,7 @@ public class JdbcTransferDao implements TransferDao{
         }catch (DataIntegrityViolationException e) {
             throw new DaoException("data integrity violation", e);
         }catch (Exception e){
-            throw new DaoException("error updating Transfer",e);
+            throw new DaoException(e.getMessage(),e);
         }
         return updatedTransfer;
     }
