@@ -66,4 +66,16 @@ public class Log {
     public void setCreatedDate(String createdDate) {
         this.createdDate = createdDate;
     }
+
+    @Override
+    public String toString() {
+        return "Log{" +
+                "description='" + description + '\'' +
+                ", username_from='" + username_from + '\'' +
+                ", username_to='" + username_to + '\'' +
+                ", amount=" + amount +
+                ", log_id=" + log_id +
+                ", createdDate='" + createdDate + '\'' +
+                '}';
+    }
 }
