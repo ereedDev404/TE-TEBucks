@@ -75,8 +75,9 @@ public class JdbcTransferDao implements TransferDao{
                         //cant send money to self
                         if (sender.getUserId() != receiver.getUserId()) {
                             if (transferAmount >= 1000) {
-                                logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
+                                Log log1 = logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
                                         userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                                System.out.println(log1.toString());
                             }
                             //initial status of "Approved"
                             initialStatus = "Approved";
@@ -103,8 +104,9 @@ public class JdbcTransferDao implements TransferDao{
                         throw new DaoException("Amount must be greater than zero.");
                     }
                 } else {
-                    logService.addLog("Overdraft Attempt", userDao.getUserById(sender.getUserId()).getUsername(),
+                    Log log1 = logService.addLog("Overdraft Attempt", userDao.getUserById(sender.getUserId()).getUsername(),
                             userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                    System.out.println(log1.toString());
                     throw new DaoException("Overdraft not allowed");
                 }
             } else if (newTransferDto.getTransferType().equals("Request")) {
@@ -160,14 +162,16 @@ public class JdbcTransferDao implements TransferDao{
             if ("Approved".equals(updateStatus.getTransferStatus())){
                 if (senderBalance >= transferAmount) {
                     if (transferAmount >= 1000) {
-                        logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
+                        Log log1 = logService.addLog("Transfer at or over $1000", userDao.getUserById(sender.getUserId()).getUsername(),
                                 userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                        System.out.println(log1.toString());
                     }
                     accountDao.updateBalance(receiver.getBalance().add(existingTransfer.getAmount()), receiver.getAccountId());
                     accountDao.updateBalance(sender.getBalance().subtract(existingTransfer.getAmount()), sender.getAccountId());
                 } else {
-                    logService.addLog("Overdraft attempt", userDao.getUserById(sender.getUserId()).getUsername(),
+                    Log log1 = logService.addLog("Overdraft attempt", userDao.getUserById(sender.getUserId()).getUsername(),
                             userDao.getUserById(receiver.getUserId()).getUsername(), transferAmount);
+                    System.out.println(log1.toString());
                     throw new DaoException("Insufficient funds");
                 }
             }
